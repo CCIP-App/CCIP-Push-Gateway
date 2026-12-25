@@ -31,7 +31,10 @@ export function topicMessage(
 ) {
   return {
     topic: target.topic,
-    notification: { title: record.title, body: record.contents[target.locale] },
+    notification: {
+      ...(record.titles ? { title: record.titles[target.locale] } : {}),
+      body: record.contents[target.locale],
+    },
     data: {
       event_id: record.event_id,
       push_id: record.push_id,
@@ -76,11 +79,11 @@ export async function sendMessage(
     return configurationError();
   const createdAt = Date.now();
   const record: ContentRecord = {
-    version: 1,
+    version: 2,
     ...input,
     event_id: context.event_id,
     push_id: crypto.randomUUID(),
-    title: context.organizer_name,
+    organizer_name: context.organizer_name,
     created_at: new Date(createdAt).toISOString(),
     expires_at: new Date(createdAt + 3_600_000).toISOString(),
   };

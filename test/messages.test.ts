@@ -285,7 +285,8 @@ describe("message dispatch contract", () => {
       expect(JSON.parse(saved!.content_json)).toMatchObject({
         ...input,
         event_id: "EVENT_A",
-        title: "主辦單位",
+        version: 2,
+        organizer_name: "主辦單位",
       });
       return Response.json({
         name: `projects/opass-tests/messages/${sent.length}`,
@@ -334,7 +335,7 @@ describe("message dispatch contract", () => {
       expect(message.topic).toMatch(
         /^opass-v1\.EVENT_A\.audience\.(en|zh-Hant)$/,
       );
-      expect(message.notification.title).toBe("主辦單位");
+      expect(message.notification).not.toHaveProperty("title");
       expect(message.data).toEqual({
         event_id: "EVENT_A",
         push_id: result.push_id,
@@ -412,6 +413,12 @@ describe("message dispatch contract", () => {
     { ...input, contents: { ...input.contents, fr: "c" } },
     { ...input, contents: { ...input.contents, en: "" } },
     { ...input, contents: { ...input.contents, en: "x".repeat(1025) } },
+    { ...input, titles: null },
+    { ...input, titles: { en: "Only" } },
+    { ...input, titles: { ...input.contents, fr: "Extra" } },
+    { ...input, titles: { ...input.contents, en: " " } },
+    { ...input, titles: { ...input.contents, en: "a\nb" } },
+    { ...input, titles: { ...input.contents, en: "a".repeat(1025) } },
     { ...input, uri: null },
     { ...input, uri: "http://example.com" },
     { ...input, uri: "https://" },
@@ -436,11 +443,36 @@ describe("message dispatch contract", () => {
       ).first<number>("count"),
     ).toBe(0);
   });
-  it("counts Unicode code points and includes the centrally configured title in the byte limit", async () => {
-    const config = JSON.parse(env.EVENT_CONFIG_JSON);
-    config.events.EVENT_A.organizer_name = "主".repeat(700);
-    env.EVENT_CONFIG_JSON = JSON.stringify(config);
-    expect((await send()).response.status).toBe(400);
+  it("stores both titles and sends only the matching locale", async () => {
+    const titles = { en: "Lunch", "zh-Hant": "午餐" };
+    const { response, result } = await send({ ...input, titles });
+    expect(response.status).toBe(200);
+    const saved = await env.PUSH_RECORDS.prepare(
+      "SELECT content_json FROM push_records WHERE push_id = ?",
+    )
+      .bind(result.push_id)
+      .first<string>("content_json");
+    expect(JSON.parse(saved!)).toMatchObject({
+      titles,
+      organizer_name: "主辦單位",
+    });
+    expect(sent).toHaveLength(2);
+    for (const message of sent) {
+      const locale = message.topic.endsWith(".en") ? "en" : "zh-Hant";
+      expect(message.notification).toEqual({
+        title: titles[locale],
+        body: input.contents[locale],
+      });
+    }
+  });
+
+  it("includes the optional title in the UTF-8 byte limit", async () => {
+    const { response, result } = await send({
+      ...input,
+      titles: { en: "Lunch", "zh-Hant": "主".repeat(700) },
+    });
+    expect(response.status).toBe(400);
+    expect(result).toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
     expect(fetch).not.toHaveBeenCalled();
   });
 

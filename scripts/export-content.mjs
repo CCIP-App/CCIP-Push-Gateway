@@ -1,3 +1,4 @@
+import { isValidTitle } from "../src/title.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -65,7 +66,7 @@ export async function exportContent({ input, event, output, cutoff }) {
     );
     assert(record.event_id === event, "D1 query contains another event.");
     assert(
-      record.version === 1 &&
+      record.version === 2 &&
         typeof record.push_id === "string" &&
         uuid.test(record.push_id),
       "Unsupported content record.",
@@ -80,8 +81,15 @@ export async function exportContent({ input, event, output, cutoff }) {
       "Invalid message expiry.",
     );
     assert(
-      typeof record.title === "string" && record.title.trim(),
-      "Missing title.",
+      typeof record.organizer_name === "string" && record.organizer_name.trim(),
+      "Missing organizer name.",
+    );
+    assert(
+      record.titles === undefined ||
+        (record.titles &&
+          Object.keys(record.titles).length === locales.length &&
+          locales.every((locale) => isValidTitle(record.titles[locale]))),
+      "Invalid titles.",
     );
     assert(
       Array.isArray(record.roles) &&
@@ -156,7 +164,7 @@ export async function exportContent({ input, event, output, cutoff }) {
         record.expires_at,
         record.roles.join(";"),
         locale,
-        record.title,
+        record.titles?.[locale] ?? "",
         record.contents[locale],
         record.uri ?? "",
         "gateway_content_record",

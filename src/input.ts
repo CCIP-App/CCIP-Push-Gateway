@@ -1,3 +1,4 @@
+import { isValidTitle } from "./title";
 import {
   GatewayError,
   ID_PATTERN,
@@ -18,11 +19,11 @@ export function validateInput(value: unknown): SendInput {
   if (
     !isObject(value) ||
     Object.keys(value).some(
-      (key) => !["roles", "contents", "uri"].includes(key),
+      (key) => !["roles", "titles", "contents", "uri"].includes(key),
     )
   )
     return invalid();
-  const { roles, contents, uri } = value;
+  const { roles, titles, contents, uri } = value;
   if (
     !Array.isArray(roles) ||
     roles.length < 1 ||
@@ -45,6 +46,13 @@ export function validateInput(value: unknown): SendInput {
     )
   )
     return invalid();
+  if (
+    titles !== undefined &&
+    (!isObject(titles) ||
+      Object.keys(titles).length !== LOCALES.length ||
+      !LOCALES.every((locale) => isValidTitle(titles[locale])))
+  )
+    return invalid();
   if (Object.hasOwn(value, "uri")) {
     if (
       typeof uri !== "string" ||
@@ -62,6 +70,7 @@ export function validateInput(value: unknown): SendInput {
   }
   return {
     roles,
+    titles: titles as SendInput["titles"],
     contents: contents as SendInput["contents"],
     ...(typeof uri === "string" ? { uri } : {}),
   };

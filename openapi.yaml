@@ -116,7 +116,7 @@ paths:
         派送結果保存失敗不改變真實派送結果或 HTTP 狀態：所有 message 均被
         接受仍回傳 200；有未確認接受的項目則回傳 502，保存錯誤另行記錄。
 
-        標題使用中央登記的 organizer_name，不接受呼叫端指定標題或期限。
+        選填 titles 須同時提供兩種語系。省略時不送通知標題。呼叫端不可指定期限。
         活動結束後 30 × 24 小時停止開始新派送，所有輪替 key 共用期限。
         每次準備開始 FCM request（含有限重試）時重查停發與訊息期限。
         停發前已交給 FCM 的訊息不撤回，仍適用自身有效期限。
@@ -132,7 +132,7 @@ paths:
         宣稱全部未送出。沒有操作狀態查詢 API。
 
         Gateway 會在開始發送前驗證每則產生的 topic message 均未超過 FCM 的
-        2,048-byte payload 上限（含中央標題及 APNs 設定），避免部分語系已送出後
+        2,048-byte payload 上限（含選填標題及 APNs 設定），避免部分語系已送出後
         才發現大小不合法。驗證、期限、設定與 rate limit 檢查均在首次派送前完成。
       security:
         - EventKey: []
@@ -143,6 +143,16 @@ paths:
             schema:
               $ref: "#/components/schemas/SendMessageRequest"
             examples:
+              withTitles:
+                summary: 雙語標題與本文
+                value:
+                  roles: [audience]
+                  titles:
+                    en: Room change
+                    zh-Hant: 議程換教室
+                  contents:
+                    en: The next session moves to R2.
+                    zh-Hant: 下一場議程改在 R2。
               allCurrentRoles:
                 summary: Admin 已將「全體」展開成具體角色
                 value:
@@ -250,7 +260,7 @@ components:
           pattern: '\S'
           not:
             pattern: '[\u0000-\u001F\u007F-\u009F]'
-          description: 中央登記的活動主辦名稱，也是通知標題；不得為空白或含控制字元。
+          description: 中央登記的活動主辦名稱，供 Admin 核對活動；不得為空白或含控制字元。
           examples:
             - SITCON
         send_until:
@@ -283,6 +293,14 @@ components:
       enum:
         - en
         - zh-Hant
+    MessageTitle:
+      type: string
+      minLength: 1
+      maxLength: 1024
+      pattern: '\S'
+      not:
+        pattern: '[\u0000-\u001f\u007f-\u009f\u2028\u2029]'
+      description: 單行標題，不得全為空白或含控制字元。
     MessageBody:
       type: string
       minLength: 1
@@ -307,6 +325,15 @@ components:
           uniqueItems: true
           items:
             $ref: "#/components/schemas/Role"
+        titles:
+          type: object
+          additionalProperties: false
+          required: [en, zh-Hant]
+          properties:
+            en:
+              $ref: "#/components/schemas/MessageTitle"
+            zh-Hant:
+              $ref: "#/components/schemas/MessageTitle"
         contents:
           type: object
           additionalProperties: false

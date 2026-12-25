@@ -7,13 +7,13 @@ import { test } from "node:test";
 import { exportContent } from "../scripts/export-content.mjs";
 
 const record = {
-  version: 1,
+  version: 2,
   event_id: "EVENT_A",
   push_id: "00000000-0000-4000-8000-000000000001",
   created_at: "2027-03-13T10:00:00.000Z",
   expires_at: "2027-03-13T11:00:00.000Z",
   roles: ["audience", "staff"],
-  title: "主辦單位",
+  organizer_name: "主辦單位",
   contents: { en: 'Lunch, "ready"\nNow', "zh-Hant": "午餐" },
 };
 
@@ -57,7 +57,7 @@ test("rejects out-of-scope rows and exports content without a dispatch result or
   await options.save("other-event", {
     ...record,
     event_id: "EVENT_B",
-    title: "DO_NOT_EXPORT",
+    titles: { en: "DO_NOT_EXPORT", "zh-Hant": "其他" },
   });
   await assert.rejects(exportContent(options), /another event/);
   await options.save("other-event", undefined);
@@ -73,6 +73,7 @@ test("rejects out-of-scope rows and exports content without a dispatch result or
   assert.equal(manifest.push_count, 1);
   assert.equal(manifest.content_row_count, 2);
   const csv = await readFile(join(options.output, "content.csv"), "utf8");
+  assert(csv.includes('"zh-Hant","","午餐"'));
   assert(csv.startsWith("\uFEFF"));
   assert(csv.includes('"Lunch, ""ready""\nNow"'));
   assert(!csv.includes("DO_NOT_EXPORT"));
@@ -93,7 +94,7 @@ test("neutralizes spreadsheet formulas in free text without corrupting the JSON 
   const options = await fixture(t);
   await options.save("first", {
     ...record,
-    title: '=HYPERLINK("https://example.org")',
+    titles: { en: '=HYPERLINK("https://example.org")', "zh-Hant": "領餐" },
     contents: { en: "  +1", "zh-Hant": "\t@SUM(1)" },
   });
   await options.save("fullwidth", {
@@ -103,6 +104,7 @@ test("neutralizes spreadsheet formulas in free text without corrupting the JSON 
   });
   await exportContent(options);
   const csv = await readFile(join(options.output, "content.csv"), "utf8");
+  assert(csv.includes('"zh-Hant","領餐"'));
   for (const expected of ["'=HYPERLINK", "'  +1", "'\t@SUM(1)", "'＝1+1"])
     assert(csv.includes(expected));
 });
@@ -112,6 +114,8 @@ test("rejects duplicate push IDs and malformed content before creating output", 
   await options.save("duplicate", record);
   await assert.rejects(exportContent(options), /Duplicate push_id/);
   await options.save("duplicate", undefined);
+  await options.save("first", { ...record, titles: { en: "Only" } });
+  await assert.rejects(exportContent(options), /Invalid titles/);
   for (const contents of [
     { en: "missing Chinese" },
     { "zh-Hant": "缺少英文" },
@@ -193,6 +197,33 @@ test("runs the documented CLI with only local files", async (t) => {
     { encoding: "utf8" },
   );
   assert.equal(JSON.parse(stdout).push_count, 1);
+});
+
+test("retiring fixed titles deletes only version 1 records", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  db.exec(await readFile("migrations/0001_push_records.sql", "utf8"));
+  for (const version of [1, 2]) {
+    db.prepare(
+      "INSERT INTO push_records (push_id, event_id, created_at, content_json) VALUES (?, ?, ?, ?)",
+    ).run(
+      String(version),
+      record.event_id,
+      record.created_at,
+      JSON.stringify({ version }),
+    );
+  }
+  db.exec(
+    await readFile("migrations/0002_remove_fixed_title_records.sql", "utf8"),
+  );
+  assert.deepEqual(
+    db
+      .prepare("SELECT push_id FROM push_records")
+      .all()
+      .map((row) => row.push_id),
+    ["2"],
+  );
+  db.close();
 });
 
 test("exports native local D1 query output with event, cutoff and completeness checks", async (t) => {

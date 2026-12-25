@@ -27,6 +27,7 @@ export type Locale = (typeof LOCALES)[number];
 
 export interface SendInput {
   roles: string[];
+  titles?: Record<Locale, string>;
   contents: Record<Locale, string>;
   uri?: string;
 }
@@ -59,12 +60,12 @@ export type SendResult = {
 );
 
 export interface ContentRecord extends SendInput {
-  version: 1;
+  version: 2;
   event_id: string;
   push_id: string;
   created_at: string;
   expires_at: string;
-  title: string;
+  organizer_name: string;
 }
 
 export class GatewayError extends Error {

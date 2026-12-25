@@ -6,6 +6,8 @@
 
 理解資料如何流動可先讀[發送時序](architecture.md#發送時序)與 [CSV 交付圖](architecture.md#csv-交付)，再依下列步驟操作。
 
+> **升級注意**　升級時先停止舊 Worker 寫入，再套用 `0002_remove_fixed_title_records.sql`。這會永久刪除所有活動的 v1 內容與派送結果，僅適用於已確認可清除舊紀錄的環境。新版匯出工具只讀取 v2 快照。先更新 Gateway 再啟用新版 Admin，舊 Gateway 會拒絕帶有 `titles` 的請求。
+
 ## 開發與檢查
 
 ```sh
@@ -115,7 +117,7 @@ D1 紀錄以活動 ID 與 `push_id` 識別，保存完整內容快照及可取�
 
 中央維運者以 D1 唯讀查詢取得**指定活動與截止時間**的內容，再交由本機工具產生 CSV。查詢使用中央權限，主辦方只取得完成核對的活動檔案。
 
-`push_records` 每筆保存 `push_id`、`event_id`、`created_at`、`content_json` 與可為空的 `result_json`；活動／時間索引支援範圍查詢。`created_at` 固定使用含毫秒的 UTC 格式，內容快照保留版本、完整本文與期限，結果更新只改動 `result_json`。
+`push_records` 每筆保存 `push_id`、`event_id`、`created_at`、`content_json` 與可為空的 `result_json`；活動／時間索引支援範圍查詢。`created_at` 固定使用含毫秒的 UTC 格式，v2 內容快照分開保存主辦名稱、選填雙語標題、完整本文與期限，結果更新只改動 `result_json`。
 
 1. 複製 [`reports/content.sql`](../reports/content.sql) 到受控的新工作目錄，填入中央登記的活動 ID 與截止時間。活動 ID 只接受 `[A-Za-z0-9_-]{1,64}`，SQL 截止時間使用 `YYYY-MM-DDTHH:mm:ss.sssZ`；條件包含截止時間當下。保留原有欄位、活動／時間條件與 `COUNT(*) OVER () AS source_count`，不加分頁或 `LIMIT`。
 2. 以 [Wrangler `d1 execute`](https://developers.cloudflare.com/d1/wrangler-commands/) 下載單一查詢的 JSON。以下使用範例活動與本機 D1；中央交付時須核對 database ID、已授權的活動與截止時間後，才將 `--local` 改為 `--remote`。檔名須未被使用，查詢失敗時不繼續匯出。
@@ -130,7 +132,7 @@ D1 紀錄以活動 ID 與 `push_id` 識別，保存完整內容快照及可取�
 
 輸出三個檔案：
 
-- `content.csv`：每筆操作各兩個語系列，含活動、`push_id`、時間、角色、標題、本文、URI、來源及截止／匯出時間；有 CSV 逸出、UTF-8 BOM 與公式注入防護。
+- `content.csv`：每筆操作各兩個語系列，含活動、`push_id`、時間、角色、該語系標題（未填時留空）、本文、URI、來源及截止／匯出時間；有 CSV 逸出、UTF-8 BOM 與公式注入防護。
 - `pushes.json`：僅該活動、截止前的 `push_id` 與發送時間清單，供原生統計查詢限定範圍。
 - `export.json`：筆數、匯出時間及內容紀錄的涵蓋限制。這三個檔案提供內容對照；FCM 接受結果與裝置送達統計須分別查閱派送紀錄及原生統計來源。
 

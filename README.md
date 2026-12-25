@@ -6,14 +6,15 @@ OPass Push Gateway 是由 OPass 團隊維運的 Cloudflare Worker，透過 FCM H
 
 ## 文件導覽
 
-| 文件                                                | 用途                                                |
-| --------------------------------------------------- | --------------------------------------------------- |
-| [架構與流程圖解](docs/architecture.md)              | 從發送、結果判讀、多活動訂閱到 CSV 交付的閱讀入口   |
-| [OpenAPI](openapi.yaml)                             | HTTP 路徑、驗證、request／response 與錯誤語意的規範 |
-| [ADR 0001](docs/adr/0001-fcm-topic-push-gateway.md) | Gateway v1 的跨專案契約、信任邊界與取捨             |
-| [ADR 0002](docs/adr/0002-content-export-storage.md) | D1 內容保存的理由、必要約束與失敗語意               |
-| [操作與 CSV 交付](docs/operations.md)               | 中央設定、發布、事故判讀及活動資料交付流程          |
-| [測試與發布驗收](docs/verification.md)              | 自動檢查範圍、跨專案驗收條件與版本證據要求          |
+| 文件                                                      | 用途                                                |
+| --------------------------------------------------------- | --------------------------------------------------- |
+| [架構與流程圖解](docs/architecture.md)                    | 從發送、結果判讀、多活動訂閱到 CSV 交付的閱讀入口   |
+| [OpenAPI](openapi.yaml)                                   | HTTP 路徑、驗證、request／response 與錯誤語意的規範 |
+| [ADR 0001](docs/adr/0001-fcm-topic-push-gateway.md)       | Gateway v1 的跨專案契約、信任邊界與取捨             |
+| [ADR 0002](docs/adr/0002-content-export-storage.md)       | D1 內容保存的理由、必要約束與失敗語意               |
+| [ADR 0003](docs/adr/0003-optional-notification-titles.md) | 選填雙語標題與主辦名稱的用途                        |
+| [操作與 CSV 交付](docs/operations.md)                     | 中央設定、發布、事故判讀及活動資料交付流程          |
+| [測試與發布驗收](docs/verification.md)                    | 自動檢查範圍、跨專案驗收條件與版本證據要求          |
 
 OpenAPI 與 ADR 分別承載 HTTP 契約與架構決策；操作文件說明如何依契約維運。驗證結果記錄在對應 commit、PR 或發布紀錄，部署狀態以指定環境的發布紀錄為準。
 
@@ -26,6 +27,7 @@ OpenAPI 與 ADR 分別承載 HTTP 契約與架構決策；操作文件說明如�
 ```sh
 npm ci
 cp .dev.vars.example .dev.vars
+# 0002 會刪除本機所有活動的 v1 推播紀錄
 npx wrangler d1 migrations apply PUSH_RECORDS --local
 npm run dev
 npm run check
@@ -80,7 +82,7 @@ flowchart TB
 ## 推播範圍
 
 - 推播有效一小時；活動結束後三十天由 Gateway 停止新派送，輪替 key 不延長期限。
-- 通知標題使用中央登記的活動主辦名稱；Admin 發送前先核對 key 對應的活動與可發布狀態。
+- 通知標題可選填英文與正體中文，兩者都留白時只送本文；Admin 發送前先核對 key 對應的活動與可發布狀態。
 - 接受漏收，不補送部分或未知結果；FCM 已接受、裝置送達與通知點擊是不同狀態。
 - 跨裝置帶入的登入資料須驗證成功後才新增訂閱；訂閱套用狀態不跨裝置同步或從備份沿用。
 - 成效只交付平台可取得的送達數、通知點擊數及 CSV；沿用 Firebase／Analytics／BigQuery，主辦方自行保存，不建立報表後台或追蹤後續轉化。
