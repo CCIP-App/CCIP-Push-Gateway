@@ -21,12 +21,12 @@
     "check": "npm run format:check && npm run typecheck && npm run contract:check && npm test && npm run build"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.1.13",
-    "@types/node": "24.13.6",
-    "prettier": "3.9.8",
-    "typescript": "7.0.2",
-    "vitest": "4.1.11",
-    "wrangler": "4.135.0",
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@types/node": "24.19.5",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0",
     "yaml": "2.9.1"
   }
 }
