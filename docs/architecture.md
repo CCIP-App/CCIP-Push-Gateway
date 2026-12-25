@@ -9,7 +9,7 @@ OPass Push Gateway 把發布權限集中在中央，以活動專屬 key 隔離�
 | 切換活動、重新登入會改變哪些通知？       | [多活動訂閱](#多活動訂閱) |
 | 通知內容如何對應到主辦方拿到的成效數字？ | [CSV 交付](#csv-交付)     |
 
-圖解依 [ADR 0001](adr/0001-fcm-topic-push-gateway.md)、[ADR 0002](adr/0002-content-export-storage.md) 與 [OpenAPI](../openapi.yaml) 說明已採用的設計。Gateway、內容匯出工具與查詢由此 repository 維護；Admin 與 App 的行為由各自 repository 實作及驗收。架構圖不代表 D1 實作、目標環境部署或跨專案整合已通過；證據要求見[測試與發布驗收](verification.md)。
+圖解依 [ADR 0001](adr/0001-fcm-topic-push-gateway.md)、[ADR 0002](adr/0002-content-export-storage.md)、[ADR 0003](adr/0003-optional-notification-titles.md) 與 [OpenAPI](../openapi.yaml) 說明已採用的設計。Gateway、內容匯出工具與查詢由此 repository 維護；Admin 與 App 的行為由各自 repository 實作及驗收。架構圖不代表 D1 實作、目標環境部署或跨專案整合已通過；證據要求見[測試與發布驗收](verification.md)。
 
 ## 發送時序
 
@@ -28,7 +28,7 @@ sequenceDiagram
     G->>G: 驗證 key、Origin，讀取綁定活動
     G-->>A: event_id、主辦名稱、publishing_enabled
     Note over A: 活動不符、查詢失敗或停發時禁止送出
-    A->>A: 將「全體」展開為具體角色，確認雙語內容
+    A->>A: 將「全體」展開為具體角色，確認雙語本文與選填標題
     A->>G: POST /v1/messages ＋同一把 key
     G->>G: 重新驗證授權、活動截止、輸入與中央設定
     G->>G: 建立 push_id 與固定一小時期限<br/>檢查所有 payload 大小與活動限流
